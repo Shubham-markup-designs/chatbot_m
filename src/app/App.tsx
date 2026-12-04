@@ -1,18 +1,11 @@
 import { useState } from 'react';
-import Modal from './components/Portal';
-import Bot1FAQ from './components/Bot1_FAQ';
-import Bot2AI from './components/Bot2_AI';
-import Bot3DIY from './components/Bot3_DIY';
-// @ts-expect-error CSS side-effect imports are handled by the bundler.
+import ChatModal from '../features/modal/ChatModal';
+import FaqBot from '../features/chatbot/faq/FaqBot';
+import AiBot from '../features/chatbot/ai/AiBot';
+import SupportBot from '../features/chatbot/support/SupportBot';
+import { bots } from '../shared/config/bots';
+import type { BotKey } from '../shared/types/chat';
 import './App.css';
-
-type BotKey = 'faq' | 'ai' | 'diy';
-
-const bots: { id: BotKey; label: string; title: string; description: string; icon: string }[] = [
-  { id: 'faq', label: 'FAQ Bot', title: 'Quick answers', description: 'A simple bot for common questions.', icon: '01' },
-  { id: 'ai', label: 'AI Bot', title: 'Ask anything', description: 'An AI assistant powered by Puter.', icon: '02' },
-  { id: 'diy', label: 'DIY Bot', title: 'Support chat', description: 'A lightweight customer support flow.', icon: '03' },
-];
 
 export default function App() {
   const [activeBot, setActiveBot] = useState<BotKey | null>(null);
@@ -33,10 +26,10 @@ export default function App() {
         <div className="hero-footnote"><span className="sparkle">✦</span> Thoughtfully designed for every conversation</div>
       </section>
       <footer className="page-footer"><span>GLASSCHAT <span className="footer-separator">/</span> CHATBOT PLAYGROUND</span><span>Made for better conversations <span className="footer-heart">♥</span></span></footer>
-      <Modal isOpen={Boolean(active)} onClose={() => setActiveBot(null)} title={active?.title ?? ''}>
+      <ChatModal isOpen={Boolean(active)} onClose={() => setActiveBot(null)} title={active?.title ?? ''}>
         {active && <><nav className="bot-switcher" aria-label="Choose a chatbot">{bots.map((bot) => <button className="bot-tab" key={bot.id} type="button" aria-pressed={activeBot === bot.id} onClick={() => setActiveBot(bot.id)}>{bot.label}</button>)}</nav>
-          <div className="bot-shell">{active.id === 'faq' ? <Bot1FAQ /> : active.id === 'ai' ? <Bot2AI /> : <Bot3DIY />}</div></>}
-      </Modal>
+          <div className="bot-shell">{active.id === 'faq' ? <FaqBot /> : active.id === 'ai' ? <AiBot /> : <SupportBot />}</div></>}
+      </ChatModal>
     </main>
   );
 }
