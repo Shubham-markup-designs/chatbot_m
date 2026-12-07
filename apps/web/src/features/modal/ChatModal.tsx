@@ -28,7 +28,8 @@ export default function ChatModal({ isOpen, onClose, title, children }: ChatModa
         if (!focusable.length) return;
 
         const first = focusable[0];
-        const last = focusable[focusable.length - 1];
+        const last = focusable.at(-1);
+        if (!first || !last) return;
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last.focus();

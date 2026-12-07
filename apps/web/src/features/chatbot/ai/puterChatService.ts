@@ -29,7 +29,7 @@ export async function askPuter(question: string, signal: AbortSignal): Promise<P
     }
 
     return { ok: true, content };
-  } catch (error) {
+  } catch (error: unknown) {
     const message = signal.aborted
       ? 'The request timed out. Please try again.'
       : 'I couldn’t reach the AI service. Check your connection or sign-in, then try again.';

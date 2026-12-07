@@ -4,7 +4,7 @@ import FaqBot from '../features/chatbot/faq/FaqBot';
 import AiBot from '../features/chatbot/ai/AiBot';
 import SupportBot from '../features/chatbot/support/SupportBot';
 import { bots } from '../shared/config/bots';
-import type { BotKey } from '../shared/types/chat';
+import type { BotKey } from '../shared/types/bots';
 import './App.css';
 
 export default function App() {

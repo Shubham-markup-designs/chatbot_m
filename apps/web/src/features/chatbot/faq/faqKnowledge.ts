@@ -1,16 +1,13 @@
-export type FaqAnswer = {
-  terms: readonly string[];
-  text: string;
-};
+import type { KeywordKnowledgeEntry } from '../../../shared/types/keywordKnowledge';
 
-export const faqAnswers: readonly FaqAnswer[] = [
-  { terms: ['hello', 'hi', 'hey'], text: 'Hi there! What can I help you with today?' },
-  { terms: ['delivery', 'shipping', 'arrive', 'order'], text: 'Orders usually arrive in 2–3 working days.' },
-  { terms: ['contact', 'help', 'support', 'email'], text: 'You can email us at support@example.com.' },
+export const faqAnswers: readonly KeywordKnowledgeEntry[] = [
+  { terms: ['hello', 'hi', 'hey'], answer: 'Hi there! What can I help you with today?' },
+  { terms: ['delivery', 'shipping', 'arrive', 'order'], answer: 'Orders usually arrive in 2–3 working days.' },
+  { terms: ['contact', 'help', 'support', 'email'], answer: 'You can email us at support@example.com.' },
 ];
 
 export function findFaqAnswer(text: string): string {
   const lower = text.toLowerCase();
-  return faqAnswers.find((item) => item.terms.some((term) => lower.includes(term)))?.text
+  return faqAnswers.find((item) => item.terms.some((term) => lower.includes(term)))?.answer
     ?? 'I’m not sure. Try asking about delivery or support.';
 }

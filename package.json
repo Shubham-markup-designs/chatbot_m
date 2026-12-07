@@ -4,13 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "workspaces": [
+    "apps/api",
     "apps/web",
     "packages/shared"
   ],
   "scripts": {
     "dev": "npm run dev --workspace @glasschat/web",
-    "build": "npm run build --workspace @glasschat/web",
-    "typecheck": "npm run typecheck --workspace @glasschat/web",
+    "api:dev": "npm run dev --workspace @glasschat/api",
+    "build": "npm run build --workspace @glasschat/shared && npm run build --workspace @glasschat/api && npm run build --workspace @glasschat/web",
+    "typecheck": "npm run typecheck --workspace @glasschat/shared && npm run build --workspace @glasschat/shared && npm run typecheck --workspace @glasschat/api && npm run typecheck --workspace @glasschat/web",
     "lint": "eslint .",
     "preview": "npm run preview --workspace @glasschat/web"
   },

@@ -1,4 +1,4 @@
-import type { BotConfig } from '../types/chat';
+import type { BotConfig } from '../types/bots';
 
 export const bots: readonly BotConfig[] = [
   {
