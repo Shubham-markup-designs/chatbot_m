@@ -8,10 +8,11 @@ export interface AIProviderConfiguration {
   aiProvider: string | undefined;
   geminiApiKey: string | undefined;
   geminiModel: string | undefined;
+  aiMaxOutputTokens: number;
 }
 
 export interface AIProviderFactoryOverrides {
-  gemini?: (options: { apiKey: string; model: string }) => AIProvider;
+  gemini?: (options: { apiKey: string; model: string; maxOutputTokens: number }) => AIProvider;
 }
 
 export function createAIProvider(
@@ -47,8 +48,18 @@ export function createAIProvider(
       "Gemini model is not configured.",
     );
   }
+  if (!Number.isInteger(configuration.aiMaxOutputTokens) || configuration.aiMaxOutputTokens < 1) {
+    throw new AIProviderError(
+      "AI_CONFIGURATION_ERROR",
+      "AI maximum output tokens must be a positive integer.",
+    );
+  }
 
-  const options = { apiKey, model };
+  const options = {
+    apiKey,
+    model,
+    maxOutputTokens: configuration.aiMaxOutputTokens,
+  };
   return overrides.gemini
     ? overrides.gemini(options)
     : new GeminiProvider(options);

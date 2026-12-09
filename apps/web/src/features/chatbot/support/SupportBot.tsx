@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { ChatMessage } from '../../../shared/types/chat';
 import { findSupportAnswer } from './supportKnowledge';
+import BotIcon from '../../../shared/components/BotIcon';
 
 export default function SupportBot() {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -32,7 +33,7 @@ export default function SupportBot() {
   return (
     <div className="chat-view">
       <div className="chat-heading">
-        <span className="bot-avatar diy-avatar">S</span>
+        <span className="bot-avatar bot-avatar--diy"><BotIcon bot="diy" /></span>
         <div>
           <strong>Support assistant</strong>
           <small><i /> Here to help</small>

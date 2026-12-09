@@ -1,4 +1,4 @@
-export type AIMessageRole = "system" | "user" | "assistant";
+export type AIMessageRole = "user" | "assistant";
 
 export interface AIMessage {
   role: AIMessageRole;
@@ -10,6 +10,10 @@ export interface AIGenerationRequest {
   signal?: AbortSignal;
 }
 
+export interface AIProviderRequest extends AIGenerationRequest {
+  systemInstruction: string;
+}
+
 export interface AIGenerationResponse {
   text: string;
   metadata: {
@@ -19,7 +23,7 @@ export interface AIGenerationResponse {
 }
 
 export interface AIProvider {
-  generate(request: AIGenerationRequest): Promise<AIGenerationResponse>;
+  generate(request: AIProviderRequest): Promise<AIGenerationResponse>;
 }
 
 export type AIProviderErrorCode =

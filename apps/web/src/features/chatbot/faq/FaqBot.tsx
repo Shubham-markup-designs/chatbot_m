@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { ChatMessage } from '../../../shared/types/chat';
 import { findFaqAnswer } from './faqKnowledge';
+import BotIcon from '../../../shared/components/BotIcon';
 
 export default function FaqBot() {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -28,7 +29,7 @@ export default function FaqBot() {
   return (
     <div className="chat-view">
       <div className="chat-heading">
-        <span className="bot-avatar">F</span>
+        <span className="bot-avatar bot-avatar--faq"><BotIcon bot="faq" /></span>
         <div>
           <strong>FAQ assistant</strong>
           <small><i /> Usually replies instantly</small>

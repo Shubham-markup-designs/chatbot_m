@@ -5,7 +5,7 @@ export const MAX_MESSAGE_CHARACTERS = 10_000;
 export const MAX_COMBINED_MESSAGE_CHARACTERS = 30_000;
 
 const chatMessageSchema = z.object({
-  role: z.enum(["system", "user", "assistant"]),
+  role: z.enum(["user", "assistant"]),
   content: z
     .string()
     .max(MAX_MESSAGE_CHARACTERS)
@@ -20,6 +20,32 @@ export const chatRequestSchema = z.object({
       code: "custom",
       path: ["messages"],
       message: "At least one user message is required.",
+    });
+  }
+
+  if (messages[0]?.role !== "user") {
+    context.addIssue({
+      code: "custom",
+      path: ["messages", 0, "role"],
+      message: "The conversation must start with a user message.",
+    });
+  }
+
+  for (let index = 1; index < messages.length; index += 1) {
+    if (messages[index]?.role === messages[index - 1]?.role) {
+      context.addIssue({
+        code: "custom",
+        path: ["messages", index, "role"],
+        message: "Conversation roles must alternate.",
+      });
+    }
+  }
+
+  if (messages.at(-1)?.role !== "user") {
+    context.addIssue({
+      code: "custom",
+      path: ["messages", messages.length - 1, "role"],
+      message: "The conversation must end with a user message.",
     });
   }
 
@@ -40,7 +66,7 @@ export const chatResponseSchema = z.object({
   success: z.literal(true),
   message: z.object({
     role: z.literal("assistant"),
-    content: z.string().min(1),
+    content: z.string().refine((content) => content.trim().length > 0),
   }).strict(),
   metadata: z.object({
     provider: z.string().min(1),

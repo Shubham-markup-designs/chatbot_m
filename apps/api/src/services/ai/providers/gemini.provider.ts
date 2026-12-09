@@ -9,8 +9,8 @@ import {
   AIProviderError,
   type AIMessage,
   type AIProvider,
+  type AIProviderRequest,
   type AIProviderErrorDiagnostics,
-  type AIGenerationRequest,
   type AIGenerationResponse,
 } from "../ai.interface.js";
 
@@ -23,12 +23,14 @@ export interface GeminiModelClient {
 export interface GeminiProviderOptions {
   apiKey?: string;
   model: string;
+  maxOutputTokens: number;
   client?: GeminiModelClient;
 }
 
 export class GeminiProvider implements AIProvider {
   private readonly client: GeminiModelClient;
   private readonly model: string;
+  private readonly maxOutputTokens: number;
 
   constructor(options: GeminiProviderOptions) {
     const model = options.model.trim();
@@ -38,8 +40,15 @@ export class GeminiProvider implements AIProvider {
         "Gemini model is not configured.",
       );
     }
+    if (!Number.isInteger(options.maxOutputTokens) || options.maxOutputTokens < 1) {
+      throw new AIProviderError(
+        "AI_CONFIGURATION_ERROR",
+        "AI maximum output tokens must be a positive integer.",
+      );
+    }
 
     this.model = model;
+    this.maxOutputTokens = options.maxOutputTokens;
 
     if (options.client) {
       this.client = options.client;
@@ -57,8 +66,8 @@ export class GeminiProvider implements AIProvider {
     this.client = new GoogleGenAI({ apiKey }).models;
   }
 
-  async generate(request: AIGenerationRequest): Promise<AIGenerationResponse> {
-    const { systemInstruction, contents } = convertMessages(request.messages);
+  async generate(request: AIProviderRequest): Promise<AIGenerationResponse> {
+    const contents = convertMessages(request.messages);
 
     if (request.signal?.aborted) {
       throw new AIProviderError(
@@ -68,9 +77,8 @@ export class GeminiProvider implements AIProvider {
     }
 
     const generationConfig: GenerateContentConfig = {};
-    if (systemInstruction) {
-      generationConfig.systemInstruction = systemInstruction;
-    }
+    generationConfig.systemInstruction = request.systemInstruction;
+    generationConfig.maxOutputTokens = this.maxOutputTokens;
     if (request.signal) {
       generationConfig.abortSignal = request.signal;
     }
@@ -158,10 +166,7 @@ function getSafeDiagnosticToken(value: string): string | undefined {
   return /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(value) ? value : undefined;
 }
 
-function convertMessages(messages: readonly AIMessage[]): {
-  systemInstruction: string;
-  contents: Content[];
-} {
+function convertMessages(messages: readonly AIMessage[]): Content[] {
   if (messages.some((message) => !message.content.trim())) {
     throw new AIProviderError(
       "AI_INVALID_INPUT",
@@ -169,23 +174,17 @@ function convertMessages(messages: readonly AIMessage[]): {
     );
   }
 
-  const systemInstruction = messages
-    .filter((message) => message.role === "system")
-    .map((message) => message.content)
-    .join("\n\n");
-  const contents = messages
-    .filter((message) => message.role !== "system")
-    .map((message) => ({
-      role: message.role === "assistant" ? "model" : "user",
-      parts: [{ text: message.content }],
-    }));
+  const contents = messages.map((message) => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }],
+  }));
 
   if (contents.length === 0) {
     throw new AIProviderError(
       "AI_INVALID_INPUT",
-      "At least one user or assistant message is required.",
+      "At least one user message is required.",
     );
   }
 
-  return { systemInstruction, contents };
+  return contents;
 }

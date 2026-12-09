@@ -8,9 +8,11 @@ import { chatRoutes } from "./routes/chat.js";
 import { healthRoutes } from "./routes/health.js";
 import { statusRoutes } from "./routes/status.js";
 import { AIService } from "./services/ai/ai.service.js";
+import { createChatRequestProtection } from "./services/ai/request-protection.js";
 
 export function buildApp() {
   const app = Fastify({
+    trustProxy: false,
     bodyLimit: MAX_REQUEST_BODY_BYTES,
     logController: new LogController({ disableRequestLogging: true }),
     logger: {
@@ -36,6 +38,11 @@ export function buildApp() {
       return aiService;
     },
     timeoutMs: config.aiRequestTimeoutMs,
+    requestProtection: createChatRequestProtection({
+      rateLimitMax: config.aiRateLimitMax,
+      rateLimitWindowMs: config.aiRateLimitWindowMs,
+      maxConcurrentRequests: config.aiMaxConcurrentRequests,
+    }),
     provider: config.aiProvider,
     model: config.geminiModel,
   });

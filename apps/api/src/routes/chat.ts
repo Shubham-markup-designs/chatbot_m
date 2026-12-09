@@ -9,6 +9,8 @@ import {
   chatResponseSchema,
 } from "../schemas/chat.js";
 import type { ApiErrorResponse } from "../schemas/api-error.js";
+import type { ChatRequestProtection } from "../services/ai/request-protection.js";
+import { observeClientDisconnect } from "./client-disconnect.js";
 
 export interface ChatAIService {
   generate(request: AIGenerationRequest): Promise<AIGenerationResponse>;
@@ -17,6 +19,11 @@ export interface ChatAIService {
 export interface ChatRouteOptions {
   getAIService: () => ChatAIService;
   timeoutMs: number;
+  requestProtection: ChatRequestProtection;
+  timeoutScheduler?: {
+    schedule(callback: () => void, delayMs: number): unknown;
+    cancel(handle: unknown): void;
+  };
   provider?: string | undefined;
   model?: string | undefined;
 }
@@ -66,7 +73,29 @@ function mapAIError(error: unknown): MappedAIError {
           logCode: error.code,
         };
       case "AI_PROVIDER_EMPTY_RESPONSE":
+        return {
+          statusCode: 502,
+          response: {
+            error: {
+              code: "AI_PROVIDER_ERROR",
+              message: "The AI provider could not complete the request.",
+            },
+          },
+          logCode: error.code,
+        };
       case "AI_PROVIDER_REQUEST_FAILED":
+        if (error.diagnostics?.httpStatus === 401 || error.diagnostics?.httpStatus === 403) {
+          return {
+            statusCode: 503,
+            response: {
+              error: {
+                code: "AI_PROVIDER_UNAVAILABLE",
+                message: "The AI provider is not available.",
+              },
+            },
+            logCode: error.code,
+          };
+        }
         return {
           statusCode: 502,
           response: {
@@ -106,7 +135,23 @@ export const chatRoutes: FastifyPluginAsync<ChatRouteOptions> = async (
   app,
   options,
 ) => {
+  const timeoutScheduler = options.timeoutScheduler ?? {
+    schedule: (callback: () => void, delayMs: number) => setTimeout(callback, delayMs),
+    cancel: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  };
+
   app.post("/api/chat", async (request, reply) => {
+    const rateLimit = options.requestProtection.checkRateLimit(request.ip);
+    if (!rateLimit.allowed) {
+      reply.header("Retry-After", String(rateLimit.retryAfterSeconds));
+      return reply.code(429).send({
+        error: {
+          code: "AI_RATE_LIMIT_EXCEEDED",
+          message: "Too many chat requests. Please try again later.",
+        },
+      } satisfies ApiErrorResponse);
+    }
+
     const parsedRequest = chatRequestSchema.safeParse(request.body);
     if (!parsedRequest.success) {
       return reply.code(400).send({
@@ -123,11 +168,34 @@ export const chatRoutes: FastifyPluginAsync<ChatRouteOptions> = async (
       } satisfies ApiErrorResponse);
     }
 
+    const releaseConcurrencySlot = options.requestProtection.tryAcquireConcurrencySlot();
+    if (!releaseConcurrencySlot) {
+      reply.header("Retry-After", "1");
+      return reply.code(429).send({
+        error: {
+          code: "AI_CONCURRENCY_LIMIT_EXCEEDED",
+          message: "The AI service is busy. Please try again shortly.",
+        },
+      } satisfies ApiErrorResponse);
+    }
+
     const controller = new AbortController();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let clientDisconnected = false;
+    let cleanupDisconnectListeners = () => {};
+    const clientDisconnectPromise = new Promise<never>((_resolve, reject) => {
+      cleanupDisconnectListeners = observeClientDisconnect(
+        reply.raw,
+        controller,
+        () => {
+          clientDisconnected = true;
+          reject(Symbol.for("glasschat.client-disconnected"));
+        },
+      );
+    });
+    let timeout: unknown;
     let timedOut = false;
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      timeout = setTimeout(() => {
+      timeout = timeoutScheduler.schedule(() => {
         timedOut = true;
         controller.abort();
         reject(
@@ -147,8 +215,9 @@ export const chatRoutes: FastifyPluginAsync<ChatRouteOptions> = async (
           signal: controller.signal,
         }),
         timeoutPromise,
+        clientDisconnectPromise,
       ]);
-      const response = chatResponseSchema.parse({
+      const parsedResponse = chatResponseSchema.safeParse({
         success: true,
         message: {
           role: "assistant",
@@ -156,9 +225,19 @@ export const chatRoutes: FastifyPluginAsync<ChatRouteOptions> = async (
         },
         metadata: result.metadata,
       });
+      if (!parsedResponse.success) {
+        throw new AIProviderError(
+          "AI_PROVIDER_REQUEST_FAILED",
+          "AI provider returned an invalid response.",
+        );
+      }
 
-      return reply.code(200).send(response);
+      return reply.code(200).send(parsedResponse.data);
     } catch (error: unknown) {
+      if (clientDisconnected) {
+        return;
+      }
+
       const mappedError = mapAIError(error);
       const diagnostics =
         error instanceof AIProviderError ? error.diagnostics : undefined;
@@ -178,8 +257,12 @@ export const chatRoutes: FastifyPluginAsync<ChatRouteOptions> = async (
       return reply.code(mappedError.statusCode).send(mappedError.response);
     } finally {
       if (timeout) {
-        clearTimeout(timeout);
+        timeoutScheduler.cancel(timeout);
       }
+      if (clientDisconnected || reply.raw.writableFinished || reply.raw.destroyed) {
+        cleanupDisconnectListeners();
+      }
+      releaseConcurrencySlot();
     }
   });
 };
