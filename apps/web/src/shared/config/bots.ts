@@ -6,20 +6,17 @@ export const bots: readonly BotConfig[] = [
     label: 'FAQ Bot',
     title: 'Quick answers',
     description: 'A simple bot for common questions.',
-    icon: '01',
   },
   {
     id: 'ai',
     label: 'AI Bot',
     title: 'Ask anything',
-    description: 'An AI assistant powered by Puter.',
-    icon: '02',
+    description: 'An assistant for open-ended questions.',
   },
   {
     id: 'diy',
     label: 'DIY Bot',
     title: 'Support chat',
     description: 'A lightweight customer support flow.',
-    icon: '03',
   },
 ];

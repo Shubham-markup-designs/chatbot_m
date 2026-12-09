@@ -5,5 +5,4 @@ export type BotConfig = {
   label: string;
   title: string;
   description: string;
-  icon: string;
 };
